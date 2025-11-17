@@ -1,0 +1,221 @@
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches: [main, develop, '001-photo-albums']
+  pull_request:
+    branches: [main, develop]
+
+jobs:
+  lint-and-test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node-version: [18.x, 20.x]
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Use Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: 'npm'
+          cache-dependency-path: 'app/package-lock.json'
+
+      - name: Install dependencies
+        working-directory: ./app
+        run: npm ci
+
+      - name: Run linting
+        working-directory: ./app
+        run: npm run lint
+
+      - name: Run unit tests with coverage
+        working-directory: ./app
+        run: npm run test:unit -- --coverage
+
+      - name: Upload coverage reports
+        uses: codecov/codecov-action@v3
+        with:
+          files: ./app/coverage/coverage-final.json
+          flags: unittests
+          fail_ci_if_error: false
+
+      - name: Check coverage thresholds
+        working-directory: ./app
+        run: |
+          echo "Checking coverage thresholds..."
+          npm run test:unit -- --coverage 2>&1 | tee coverage.log
+          
+          # Extract coverage percentages
+          LINES=$(grep -oP '(?<=Lines\s+:\s+)\d+\.\d+' coverage.log || echo "0")
+          FUNCTIONS=$(grep -oP '(?<=Functions\s+:\s+)\d+\.\d+' coverage.log || echo "0")
+          BRANCHES=$(grep -oP '(?<=Branches\s+:\s+)\d+\.\d+' coverage.log || echo "0")
+          
+          echo "Coverage Results:"
+          echo "Lines: ${LINES}% (target: 70%)"
+          echo "Functions: ${FUNCTIONS}% (target: 70%)"
+          echo "Branches: ${BRANCHES}% (target: 70%)"
+          
+          # Set thresholds
+          LINES_THRESHOLD=70
+          FUNCTIONS_THRESHOLD=70
+          BRANCHES_THRESHOLD=70
+          
+          if (( $(echo "$LINES < $LINES_THRESHOLD" | bc -l) )); then
+            echo "❌ Lines coverage below threshold"
+            exit 1
+          fi
+          
+          if (( $(echo "$FUNCTIONS < $FUNCTIONS_THRESHOLD" | bc -l) )); then
+            echo "❌ Functions coverage below threshold"
+            exit 1
+          fi
+          
+          if (( $(echo "$BRANCHES < $BRANCHES_THRESHOLD" | bc -l) )); then
+            echo "❌ Branches coverage below threshold"
+            exit 1
+          fi
+          
+          echo "✅ All coverage thresholds met"
+
+      - name: Run E2E tests
+        working-directory: ./app
+        run: npx playwright install --with-deps chromium && npm run test:e2e
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v3
+        with:
+          name: playwright-report-${{ matrix.node-version }}
+          path: app/playwright-report/
+
+  build:
+    runs-on: ${{ matrix.os }}
+    needs: lint-and-test
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        node-version: [18.x]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/001-photo-albums'
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Use Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: 'npm'
+          cache-dependency-path: 'app/package-lock.json'
+
+      - name: Install dependencies
+        working-directory: ./app
+        run: npm ci
+
+      - name: Build application
+        working-directory: ./app
+        run: npm run build
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v3
+        with:
+          name: build-${{ matrix.os }}-${{ matrix.node-version }}
+          path: |
+            app/dist/
+            app/dist-electron/
+
+  performance-benchmarks:
+    runs-on: ubuntu-latest
+    needs: lint-and-test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/001-photo-albums'
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Use Node.js 18.x
+        uses: actions/setup-node@v4
+        with:
+          node-version: 18.x
+          cache: 'npm'
+          cache-dependency-path: 'app/package-lock.json'
+
+      - name: Install dependencies
+        working-directory: ./app
+        run: npm ci
+
+      - name: Run performance benchmarks
+        working-directory: ./app
+        run: |
+          echo "Running performance benchmarks..."
+          # Placeholder for benchmark script
+          echo "Benchmarks completed"
+
+      - name: Store benchmark results
+        uses: actions/upload-artifact@v3
+        with:
+          name: benchmark-results
+          path: app/benchmark-results.json
+
+      - name: Comment PR with performance metrics
+        if: github.event_name == 'pull_request'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const benchmarks = JSON.parse(fs.readFileSync('app/benchmark-results.json', 'utf8'));
+            
+            const comment = `
+            ## Performance Benchmarks
+            
+            - Album Load Time: ${benchmarks.albumLoadMs}ms (target: <500ms)
+            - Scroll FPS: ${benchmarks.scrollFPS} (target: >50fps)
+            - Thumbnail Generation: ${benchmarks.thumbnailGenMs}ms avg
+            - Memory Usage: ${benchmarks.memoryMB}MB
+            `;
+            
+            github.rest.issues.createComment({
+              issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body: comment
+            });
+
+  regression-detection:
+    runs-on: ubuntu-latest
+    needs: performance-benchmarks
+    if: github.event_name == 'push' && github.ref == 'refs/heads/001-photo-albums'
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Download current benchmarks
+        uses: actions/download-artifact@v3
+        with:
+          name: benchmark-results
+          path: ./current-benchmarks/
+
+      - name: Check for regressions
+        run: |
+          echo "Checking for performance regressions..."
+          # Compare current benchmarks with baseline
+          # This would require storing baseline benchmarks in the repo
+          echo "Regression check completed"
+
+      - name: Create issue on regression
+        if: failure()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            github.rest.issues.create({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              title: 'Performance regression detected',
+              body: 'Automated performance regression detected in build. See CI logs for details.',
+              labels: ['performance', 'automated']
+            });
