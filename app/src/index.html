@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Photo Albums</title>
+    <link rel="stylesheet" href="src/main.css" />
+  </head>
+  <body>
+    <div id="app">
+      <header class="app-header">
+        <h1>Photo Albums</h1>
+        <nav class="app-nav">
+          <button id="btn-import" class="nav-button">Import Photos</button>
+        </nav>
+      </header>
+
+      <main class="app-main">
+        <section id="albums-section" class="albums-container">
+          <div id="albums-list" class="albums-list">
+            <!-- Albums will be rendered here -->
+          </div>
+        </section>
+
+        <section id="album-detail" class="album-detail hidden">
+          <div class="album-detail-header">
+            <button id="btn-back" class="btn-back">← Back</button>
+            <h2 id="detail-title"></h2>
+          </div>
+          <div id="photos-grid" class="photos-grid">
+            <!-- Photos will be rendered here -->
+          </div>
+        </section>
+      </main>
+
+      <footer class="app-footer">
+        <span id="status-text" class="status-text">Ready</span>
+      </footer>
+    </div>
+
+    <script type="module" src="src/main.js"></script>
+  </body>
+</html>

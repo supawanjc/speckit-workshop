@@ -1,0 +1,64 @@
+{
+  "name": "photo-albums-electron",
+  "version": "0.1.0",
+  "description": "Desktop application for organizing photos in albums with drag-and-drop reordering",
+  "type": "module",
+  "main": "dist/electron/main.js",
+  "scripts": {
+    "dev": "concurrently \"npm run dev:vite\" \"npm run dev:electron\"",
+    "dev:vite": "vite",
+    "dev:electron": "wait-on http://localhost:5173 && electron .",
+    "build": "vite build && electron-builder",
+    "build:web": "vite build",
+    "test:unit": "vitest run",
+    "test:unit:watch": "vitest",
+    "test:e2e": "playwright test",
+    "test": "npm run test:unit && npm run test:e2e",
+    "lint": "eslint src electron db shared tests --ext .js",
+    "lint:fix": "eslint src electron db shared tests --ext .js --fix",
+    "format": "prettier --write \"**/*.{js,json,md,css}\"",
+    "prepare": "husky install"
+  },
+  "dependencies": {
+    "electron-squirrel-startup": "^1.1.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.40.1",
+    "@vitejs/plugin-basic-ssl": "^1.0.1",
+    "better-sqlite3": "^9.2.2",
+    "concurrently": "^8.2.2",
+    "electron": "^27.0.0",
+    "electron-builder": "^24.6.4",
+    "eslint": "^8.55.0",
+    "eslint-config-prettier": "^9.1.0",
+    "husky": "^8.0.3",
+    "lint-staged": "^15.2.0",
+    "piexifjs": "^1.0.6",
+    "playwright": "^1.40.1",
+    "prettier": "^3.1.0",
+    "sharp": "^0.33.1",
+    "vite": "^5.0.0",
+    "vitest": "^1.0.4",
+    "wait-on": "^7.2.0"
+  },
+  "build": {
+    "appId": "com.photoalbums.desktop",
+    "productName": "Photo Albums",
+    "files": [
+      "dist/**/*",
+      "package.json"
+    ],
+    "directories": {
+      "buildResources": "assets"
+    },
+    "win": {
+      "target": [
+        "nsis"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    }
+  }
+}

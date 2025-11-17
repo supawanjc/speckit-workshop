@@ -1,0 +1,17 @@
+node_modules/
+dist/
+.vite/
+coverage/
+.env.local
+.DS_Store
+*.log
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.nyc_output/
+.cache/
